@@ -75,6 +75,7 @@ heedle is one binary built from these, each its own repository:
 | [shuttle](https://github.com/heedle-ai/shuttle) | Runs programs on Temporal |
 | [bobbin](https://github.com/heedle-ai/bobbin) | Containers, through Podman |
 | [warp](https://github.com/heedle-ai/warp) | The Git store for runs |
+| [sley](https://github.com/heedle-ai/sley) | Matching text: edit distance, diffs, alignment, fuzzy scores, ranking |
 | [reed](https://github.com/heedle-ai/reed) | A fresh browser for each browsing step |
 | [pirn](https://github.com/heedle-ai/pirn) | Claude: questions, agents, the browser agent |
 | [treadle](https://github.com/heedle-ai/treadle) | Skills |
