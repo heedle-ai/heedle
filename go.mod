@@ -38,6 +38,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.22.0 // indirect
 	github.com/heedle-ai/bobbin v0.0.0 // indirect
 	github.com/heedle-ai/shuttle v0.0.0 // indirect
+	github.com/heedle-ai/sley v0.0.0 // indirect
 	github.com/heedle-ai/treadle v0.0.0 // indirect
 	github.com/heedle-ai/weft v0.0.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
@@ -86,6 +87,7 @@ replace (
 	github.com/heedle-ai/pirn => ../pirn
 	github.com/heedle-ai/reed => ../reed
 	github.com/heedle-ai/shuttle => ../shuttle
+	github.com/heedle-ai/sley => ../sley
 	github.com/heedle-ai/treadle => ../treadle
 	github.com/heedle-ai/warp => ../warp
 	github.com/heedle-ai/weft => ../weft
