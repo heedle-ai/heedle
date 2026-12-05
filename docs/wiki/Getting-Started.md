@@ -17,7 +17,7 @@ heedle builds against its sibling repositories, so clone them side by side. All 
 
 ```sh
 mkdir heedle-ai && cd heedle-ai
-for r in weft draft shuttle warp bobbin reed pirn treadle loom drawdown heedle; do
+for r in weft draft shuttle warp bobbin reed sley pirn treadle loom drawdown heedle; do
   git clone https://github.com/heedle-ai/$r.git
 done
 cd heedle

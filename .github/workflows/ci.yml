@@ -69,6 +69,11 @@ jobs:
         with:
           repository: heedle-ai/treadle
           path: treadle
+      - name: sibling-sley
+        uses: actions/checkout@v4      # pirn's replay builds on the matching kernel (roadmap 12.2)
+        with:
+          repository: heedle-ai/sley
+          path: sley
       - uses: actions/setup-go@v5
         with:
           go-version-file: heedle/go.mod
