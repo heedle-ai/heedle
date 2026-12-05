@@ -25,6 +25,7 @@ import (
 	"github.com/heedle-ai/bobbin"
 	"github.com/heedle-ai/drawdown/app"
 	"github.com/heedle-ai/loom"
+	"github.com/heedle-ai/warp"
 )
 
 // system is what heedle up uses from the machine: programs on the PATH,
@@ -142,14 +143,17 @@ func notifyCommand(goos string, lookPath func(string) (string, error), title, bo
 // watch tells you, with the system's notifications, when a scheduled run
 // ends and when a write waits for your approval (loom.Watcher), each
 // once, until ctx ends. A notification that can't be shown is said once.
-func watch(ctx context.Context, sys system, hostPort, queue, base string, out io.Writer) {
+// Its watcher reads the home's store, with the prices the UI and worker
+// use, so it also tells when a schedule's month is heading over its
+// budget (roadmap 12.5).
+func watch(ctx context.Context, sys system, hostPort, queue, base, store, prices string, out io.Writer) {
 	c, err := client.NewLazyClient(client.Options{HostPort: hostPort, Logger: log.NewStructuredLogger(slog.New(slog.NewTextHandler(io.Discard, nil)))})
 	if err != nil {
 		fmt.Fprintf(out, "notifications: %v\n", err)
 		return
 	}
 	defer c.Close()
-	w := &loom.Watcher{Client: c, Queue: queue, Since: time.Now()}
+	w := &loom.Watcher{Client: c, Queue: queue, Since: time.Now(), PricesFile: prices}
 	said, down := false, false
 	t := time.NewTicker(sys.notifyEvery)
 	defer t.Stop()
@@ -159,6 +163,7 @@ func watch(ctx context.Context, sys system, hostPort, queue, base string, out io
 			return
 		case <-t.C:
 		}
+		readStore(ctx, w, store)
 		notices, err := w.Check(ctx)
 		// Say once that Temporal can't be asked, and once that it can again
 		// (review 33: it said nothing).
@@ -183,6 +188,48 @@ func watch(ctx context.Context, sys system, hostPort, queue, base string, out io
 			show(n.Title, n.Body+" "+noticeLink(base, n))
 		}
 	}
+}
+
+// readStore gives heedle up's watcher the home's store, once it is there
+// (the UI makes it as it starts): loom's Watcher.Records, which it only
+// reads. Until then the watcher tells everything but where budgets head.
+func readStore(ctx context.Context, w *loom.Watcher, store string) {
+	if w.Records != nil {
+		return
+	}
+	if s, err := warp.Open(ctx, store); err == nil {
+		w.Records = s
+	}
+}
+
+// pricesOf is the prices file the UI heedle up starts reads, so the
+// watcher's estimates are the UI's and the worker's: the -prices given
+// after --, else prices.json beside the connectors file (one given after
+// --, else the home's), as drawdown chooses it.
+func pricesOf(uiArgs []string, home string) string {
+	if p := lastFlag(uiArgs, "prices"); p != "" {
+		return p
+	}
+	if c := lastFlag(uiArgs, "connectors"); c != "" {
+		return filepath.Join(filepath.Dir(c), "prices.json")
+	}
+	return filepath.Join(home, "prices.json")
+}
+
+// lastFlag is the value args (drawdown's, after --) give the flag name,
+// the last if it is given more than once, as flag parsing has it; "" if
+// they don't.
+func lastFlag(args []string, name string) string {
+	v := ""
+	for i, a := range args {
+		switch {
+		case (a == "-"+name || a == "--"+name) && i+1 < len(args):
+			v = args[i+1]
+		case strings.HasPrefix(a, "-"+name+"=") || strings.HasPrefix(a, "--"+name+"="):
+			v = a[strings.Index(a, "=")+1:]
+		}
+	}
+	return v
 }
 
 // up starts Temporal's dev server (the temporal CLI on the PATH),
@@ -323,7 +370,7 @@ func up(ctx context.Context, args []string, out io.Writer, sys system) error {
 	}
 	fmt.Fprintf(out, "Temporal on %s (Web UI http://%s, log %s)\n", hostPort, temporalUI, logFile.Name())
 	if *notify {
-		go watch(ctx, sys, hostPort, queueOf(uiArgs), "http://"+*listen, out)
+		go watch(ctx, sys, hostPort, queueOf(uiArgs), "http://"+*listen, store, pricesOf(uiArgs, *home), out)
 	}
 	// The connectors file lives in the home too (a -connectors after --
 	// wins); it needn't exist until there is a connector.
