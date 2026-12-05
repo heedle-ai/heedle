@@ -9,7 +9,7 @@ You ask in plain English. Claude writes a small program: browse these sites, ask
 - **Browsers side by side.** Several browsing steps run at once, and you watch each one live.
 - **Forms stop before they send.** An act step fills a form, then waits: nothing is submitted until you press Send.
 - **Your details stay yours.** Your name, email and address live in your keychain. Claude sees placeholders; heedle types the real values inside the browser.
-- **Take the wheel.** When a site needs a sign-in or a code from your phone, Claude pauses, and you type in the same browser.
+- **Take the wheel.** When a site needs a sign-in or a code from your phone, Claude pauses, and you type in the same browser. You can also take over a running step yourself at any moment, and hand it back.
 - **Replay.** A form that worked once replays without calling Claude, and still asks before it sends.
 - **Costs and budgets.** Every Claude call is counted, and a schedule can have a monthly budget.
 

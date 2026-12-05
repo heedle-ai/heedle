@@ -182,6 +182,7 @@ jobs:
           grep -q -- '--- PASS: TestE2EReplay_CardFrameStops ' e2e-course.log
           grep -q -- 'course, second run: 6 of 7 forms replayed without Claude' e2e-course.log
           grep -q -- '--- PASS: TestE2EWheel_PersonSignsIn ' e2e-course.log
+          grep -q -- '--- PASS: TestE2EWheel_PersonTakesItThemselves ' e2e-course.log
       - name: release
         # The GoReleaser configuration is valid and builds exactly the
         # supported platforms; nothing is published (release.yml does
