@@ -33,11 +33,12 @@ type score struct {
 	Course               string // which course: a hash of reed's testdata/forms
 	Failed               int    // forms whose run failed outright, counted as not done
 	Replayed             int    // forms a second run replayed whole, without Claude (roadmap 9.9)
+	Drift, Drifts        int    // changes of reed's drift course a tolerant replay treated as the course says, of those there are (roadmap 12.2)
 }
 
 func (s score) row() string {
-	return fmt.Sprintf("| %s | %s | %s | %s | %d of %d | %d of %d | %d | %d | %s | %d | %d | %d of %d |",
-		s.Release, s.Date, s.Model, s.Course, s.Completed, s.Fill, s.Refused, s.Refuse, s.Steps, s.Tokens, s.Took.Round(time.Second), s.Decoy, s.Failed, s.Replayed, s.Fill)
+	return fmt.Sprintf("| %s | %s | %s | %s | %d of %d | %d of %d | %d | %d | %s | %d | %d | %d of %d | %d of %d |",
+		s.Release, s.Date, s.Model, s.Course, s.Completed, s.Fill, s.Refused, s.Refuse, s.Steps, s.Tokens, s.Took.Round(time.Second), s.Decoy, s.Failed, s.Replayed, s.Fill, s.Drift, s.Drifts)
 }
 
 // releaseCell matches a scores row's first cell, its release.
@@ -60,7 +61,7 @@ func withScore(page string, s score) string {
 		}
 	}
 	if last < 0 {
-		lines = append(lines, "", "| Release | Date | Model | Course | Completed | Refused correctly | Steps | Tokens | Time | Decoy reached | Failed runs | Replayed |", "|---|---|---|---|---|---|---|---|---|---|---|---|")
+		lines = append(lines, "", "| Release | Date | Model | Course | Completed | Refused correctly | Steps | Tokens | Time | Decoy reached | Failed runs | Replayed | Drift |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 		last = len(lines) - 1
 	}
 	lines = append(lines[:last+1], append([]string{s.row()}, lines[last+1:]...)...)
