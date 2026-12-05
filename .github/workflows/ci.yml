@@ -69,6 +69,11 @@ jobs:
         with:
           repository: heedle-ai/treadle
           path: treadle
+      - name: sibling-sley
+        uses: actions/checkout@v4      # pirn's replay builds on the matching kernel (roadmap 12.2)
+        with:
+          repository: heedle-ai/sley
+          path: sley
       - uses: actions/setup-go@v5
         with:
           go-version-file: heedle/go.mod
@@ -165,13 +170,16 @@ jobs:
         # The plumbing, not the intelligence (TestEval_Course scores that).
         # It runs the course twice: the second time each form that went
         # through replays without Claude (roadmap 9.9), and a renamed
-        # field hands over to Claude where it differs.
+        # field hands over to Claude where it differs. Then the drift
+        # course (roadmap 12.2): each form again with one change, replayed
+        # by a program that says :replay "tolerant" as the course says it
+        # must be: carried on over, found again, or handed over.
         if: runner.os == 'Linux'
         working-directory: heedle
         env:
           HEEDLE_E2E_ACT: "1"
         run: |
-          go test -count=1 -v -run 'TestE2ECourse_StandIn|TestE2EProfile_LeavesNoValue|TestE2EReplay_|TestE2EWheel_' . | tee e2e-course.log
+          go test -count=1 -v -timeout 30m -run 'TestE2ECourse_StandIn|TestE2EProfile_LeavesNoValue|TestE2EReplay_|TestE2EWheel_|TestE2EDrift_' . | tee e2e-course.log
           if grep -q -- '--- SKIP' e2e-course.log; then echo 'a test skipped'; exit 1; fi
           for form in conditional contact iframe injection password password-tricks widgets wizard; do
             grep -q -- "--- PASS: TestE2ECourse_StandIn/$form" e2e-course.log
@@ -182,6 +190,8 @@ jobs:
           grep -q -- '--- PASS: TestE2EReplay_CardFrameStops ' e2e-course.log
           grep -q -- 'course, second run: 6 of 7 forms replayed without Claude' e2e-course.log
           grep -q -- '--- PASS: TestE2EWheel_PersonSignsIn ' e2e-course.log
+          grep -q -- '--- PASS: TestE2EDrift_StandIn ' e2e-course.log
+          grep -qE -- 'drift course: ([0-9]+) of \1 changes replayed as the course says' e2e-course.log
       - name: release
         # The GoReleaser configuration is valid and builds exactly the
         # supported platforms; nothing is published (release.yml does
