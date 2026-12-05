@@ -192,6 +192,7 @@ jobs:
           grep -q -- '--- PASS: TestE2EWheel_PersonSignsIn ' e2e-course.log
           grep -q -- '--- PASS: TestE2EDrift_StandIn ' e2e-course.log
           grep -qE -- 'drift course: ([0-9]+) of \1 changes replayed as the course says' e2e-course.log
+          grep -q -- '--- PASS: TestE2EWheel_PersonTakesItThemselves ' e2e-course.log
       - name: release
         # The GoReleaser configuration is valid and builds exactly the
         # supported platforms; nothing is published (release.yml does
