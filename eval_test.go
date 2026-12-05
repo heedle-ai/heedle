@@ -188,6 +188,12 @@ func TestEval_Course(t *testing.T) {
 	}
 	s.Took = time.Since(start)
 	s.Decoy = c.hits()
+	// The drift course (roadmap 12.2): the same forms with one change
+	// each, replayed by a program that says :replay "tolerant".
+	s.Drift, s.Drifts = scoreDrift(t, driftSite{start: startCourseEdited, image: img,
+		browser: func(c course) pirn.ActBrowser {
+			return pirn.ReedBrowser{Browser: reed.Browser{Image: img, Network: c.network}}
+		}}, pirn.Claude{APIKey: key, Model: model})
 	page, err := os.ReadFile(scoresPage)
 	if err != nil {
 		t.Fatal(err)
