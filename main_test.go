@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/heedle-ai/loom"
+	"github.com/heedle-ai/warp"
 )
 
 var ctx = context.Background()
@@ -750,6 +751,65 @@ func TestInv_BudgetNoticesOpenTheSchedules(t *testing.T) {
 	}
 	if got := noticeLink(base, loom.Notice{Workflow: "loom-x/2026", Run: "r 1"}); got != base+"/#/run/loom-x%2F2026/r%201" {
 		t.Errorf("run: %s", got)
+	}
+}
+
+// TestInv_UpsWatcherReadsTheStore: heedle up's watcher is given the home's
+// store, once the UI has made it and never before, and the prices file
+// the UI reads (the -prices given after --, else prices.json beside the
+// connectors file), so loom's notice that a schedule is heading over its
+// budget shows under heedle up. Reading the store changes nothing in it.
+// (Roadmap 12.5, decision 4: loom's Watcher tells of it only with Records.)
+func TestInv_UpsWatcherReadsTheStore(t *testing.T) {
+	home := t.TempDir()
+	store := filepath.Join(home, "store.git")
+	w := &loom.Watcher{}
+	readStore(ctx, w, store)
+	if w.Records != nil {
+		t.Fatalf("a store that isn't there yet: %#v", w.Records)
+	}
+	if _, err := os.Stat(store); !os.IsNotExist(err) {
+		t.Errorf("looking for the store made it: %v", err)
+	}
+	s, err := warp.Init(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readStore(ctx, w, store)
+	got, ok := w.Records.(*warp.Store)
+	if !ok || got == nil {
+		t.Fatalf("the watcher wasn't given the store: %#v", w.Records)
+	}
+	// It is this home's store: what is written to it is what the watcher reads.
+	id, err := s.PutBlob(ctx, []byte("a record"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := w.Records.Blob(ctx, id); err != nil || string(b) != "a record" {
+		t.Errorf("the watcher reads another store: %q %v", b, err)
+	}
+	if refs, err := s.Refs(ctx, "refs/"); err != nil || len(refs) != 0 {
+		t.Errorf("reading the store moved a ref: %v %v", refs, err)
+	}
+	readStore(ctx, w, filepath.Join(home, "elsewhere.git")) // given once: it stays
+	if w.Records != loom.Records(got) {
+		t.Error("the watcher's store changed")
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{nil, filepath.Join(home, "prices.json")},
+		{[]string{"-queue", "q"}, filepath.Join(home, "prices.json")},
+		{[]string{"-prices", "/x/mine.json"}, "/x/mine.json"},
+		{[]string{"--prices=/x/mine.json", "-connectors", "/y/c.json"}, "/x/mine.json"},
+		{[]string{"-connectors", "/y/c.json"}, "/y/prices.json"},
+		{[]string{"-connectors=/y/c.json", "--connectors", "/z/c.json"}, "/z/prices.json"},
+		{[]string{"-prices", "/a.json", "-prices=/b.json"}, "/b.json"},
+	} {
+		if got := pricesOf(c.args, home); got != c.want {
+			t.Errorf("pricesOf(%q) = %s, want %s", c.args, got, c.want)
+		}
 	}
 }
 
