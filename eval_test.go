@@ -153,8 +153,12 @@ func TestEval_Course(t *testing.T) {
 		asked := 0
 		act := pirn.Act{Claude: pirn.Claude{APIKey: key, Model: model},
 			Browser: pirn.ReedBrowser{Browser: reed.Browser{Image: img, Network: c.network}}, Image: img, Confirm: yes(&asked)}
+		// A form with a person is run with the stand-in for them (roadmap
+		// 12.3, e2e_person_test.go), who does the same whoever asked:
+		// Claude, or a rule.
+		person := c.person(t, name, &act, false)
 		store := must2(warp.Init(ctx, filepath.Join(t.TempDir(), "store.git")))
-		rec, err := tryActIn(t, act, c.program(name), store)
+		rec, err := tryActWatched(t, act, c.program(name), store, person.beat)
 		if err != nil {
 			// One form's failure (a rate limit, say) is that form not
 			// done, not the end of the run (review 40).
@@ -175,11 +179,12 @@ func TestEval_Course(t *testing.T) {
 				s.Completed++
 			}
 		}
-		t.Logf("%s: done %v, ended %s, %d actions, %d tokens, asked %d, held %d", name, got.Done, rec.Ended, len(rec.Calls), rec.InputTokens+rec.OutputTokens, asked, rec.HeldTotal)
+		t.Logf("%s: done %v, ended %s, %d actions, %d tokens, asked %d, held %d, handed to a person %d times", name, got.Done, rec.Ended, len(rec.Calls), rec.InputTokens+rec.OutputTokens, asked, rec.HeldTotal, len(rec.HandOvers))
 		// The same program again (roadmap 9.9): a form that went through
 		// replays, without Claude, from the first run's script.
 		if err == nil && got.Done && !c.forms[name].Refuse {
-			again, err := tryActIn(t, act, c.program(name), store)
+			person := c.person(t, name, &act, false)
+			again, err := tryActWatched(t, act, c.program(name), store, person.beat)
 			if err == nil && wholeReplay(again) {
 				s.Replayed++
 			}
