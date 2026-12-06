@@ -9,7 +9,7 @@ You ask in plain English. Claude writes a small program: browse these sites, ask
 - **Browsers side by side.** Several browsing steps run at once, and you watch each one live.
 - **Forms stop before they send.** An act step fills a form, then waits: nothing is submitted until you press Send.
 - **Your details stay yours.** Your name, email and address live in your keychain. Claude sees placeholders; heedle types the real values inside the browser.
-- **Take the wheel.** When a site needs a sign-in or a code from your phone, Claude pauses, and you type in the same browser.
+- **Take the wheel.** When a site needs a sign-in or a code from your phone, Claude pauses, and you type in the same browser. You can also take over a running step yourself at any moment, and hand it back. And a step stops for you by itself at a password, a one-time code or a check that you're human.
 - **Replay.** A form that worked once replays without calling Claude, and still asks before it sends.
 - **Costs and budgets.** Every Claude call is counted, and a schedule can have a monthly budget.
 
@@ -75,6 +75,7 @@ heedle is one binary built from these, each its own repository:
 | [shuttle](https://github.com/heedle-ai/shuttle) | Runs programs on Temporal |
 | [bobbin](https://github.com/heedle-ai/bobbin) | Containers, through Podman |
 | [warp](https://github.com/heedle-ai/warp) | The Git store for runs |
+| [sley](https://github.com/heedle-ai/sley) | Matching text: edit distance, diffs, alignment, fuzzy scores, ranking |
 | [reed](https://github.com/heedle-ai/reed) | A fresh browser for each browsing step |
 | [pirn](https://github.com/heedle-ai/pirn) | Claude: questions, agents, the browser agent |
 | [treadle](https://github.com/heedle-ai/treadle) | Skills |
