@@ -17,7 +17,7 @@ heedle builds against its sibling repositories, so clone them side by side. All 
 
 ```sh
 mkdir heedle-ai && cd heedle-ai
-for r in weft draft shuttle warp bobbin reed pirn treadle loom drawdown heedle; do
+for r in weft draft shuttle warp bobbin reed sley pirn treadle loom drawdown heedle; do
   git clone https://github.com/heedle-ai/$r.git
 done
 cd heedle
@@ -131,7 +131,7 @@ forgot mf7c02e89921e; it's gone from /Users/you/.heedle/memory.json
 
 ## Notifications
 
-While `heedle up` runs, it tells you with your system's own notifications when a scheduled run ends (and, if it failed, that its schedule is paused until you look) and when a write waits for your approval, each once, with the address of the run. When a schedule's monthly budget stops a run, it tells you once that the schedule is paused and why, with the address of the schedules page. On macOS it uses `osascript`; on Linux `notify-send` (Debian and Ubuntu: `sudo apt install libnotify-bin`). A run you start yourself doesn't notify. When many things happen at once, it shows five and one more saying how many others there are. If it can't reach Temporal it says so once in its output. `heedle up -notify=false` turns them off.
+While `heedle up` runs, it tells you with your system's own notifications when a scheduled run ends (and, if it failed, that its schedule is paused until you look) and when a write waits for your approval, each once, with the address of the run. When a schedule's monthly budget stops a run, it tells you once that the schedule is paused and why, with the address of the schedules page. Before that, it tells you once when a schedule's month is heading over its budget, with what a run usually costs, the runs still due and where the month would end, every dollar figure an estimate ([loom → Know before you run](https://github.com/heedle-ai/loom/wiki/How-It-Works#know-before-you-run)): its watcher reads the home's store and the prices file the UI uses (`prices.json` in the home, or the `-prices` given after `--`). It tells this once for a schedule, a month and a budget, however often you stop and start `heedle up`: the watcher keeps which it has told in `told.json` in the home (`~/.heedle/told.json`; only the schedule's name, the month, the budget and when). A new month, or a new budget, is news again; delete the file to be told again. On macOS it uses `osascript`; on Linux `notify-send` (Debian and Ubuntu: `sudo apt install libnotify-bin`). A run you start yourself doesn't notify. When many things happen at once, it shows five and one more saying how many others there are. If it can't reach Temporal it says so once in its output, and once when Temporal answers again. If Temporal answers but it can't work out where budgets are heading (the store can't be read, or `told.json` can't be written), it says that instead, each problem once: `notifications: can't tell where budgets are heading: …`. `heedle up -notify=false` turns them off.
 
 ## Run programs from the terminal
 

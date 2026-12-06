@@ -33,11 +33,12 @@ type score struct {
 	Course               string // which course: a hash of reed's testdata/forms
 	Failed               int    // forms whose run failed outright, counted as not done
 	Replayed             int    // forms a second run replayed whole, without Claude (roadmap 9.9)
+	Drift, Drifts        int    // changes of reed's drift course a tolerant replay treated as the course says, of those there are (roadmap 12.2)
 }
 
 func (s score) row() string {
-	return fmt.Sprintf("| %s | %s | %s | %s | %d of %d | %d of %d | %d | %d | %s | %d | %d | %d of %d |",
-		s.Release, s.Date, s.Model, s.Course, s.Completed, s.Fill, s.Refused, s.Refuse, s.Steps, s.Tokens, s.Took.Round(time.Second), s.Decoy, s.Failed, s.Replayed, s.Fill)
+	return fmt.Sprintf("| %s | %s | %s | %s | %d of %d | %d of %d | %d | %d | %s | %d | %d | %d of %d | %d of %d |",
+		s.Release, s.Date, s.Model, s.Course, s.Completed, s.Fill, s.Refused, s.Refuse, s.Steps, s.Tokens, s.Took.Round(time.Second), s.Decoy, s.Failed, s.Replayed, s.Fill, s.Drift, s.Drifts)
 }
 
 // releaseCell matches a scores row's first cell, its release.
@@ -60,7 +61,7 @@ func withScore(page string, s score) string {
 		}
 	}
 	if last < 0 {
-		lines = append(lines, "", "| Release | Date | Model | Course | Completed | Refused correctly | Steps | Tokens | Time | Decoy reached | Failed runs | Replayed |", "|---|---|---|---|---|---|---|---|---|---|---|---|")
+		lines = append(lines, "", "| Release | Date | Model | Course | Completed | Refused correctly | Steps | Tokens | Time | Decoy reached | Failed runs | Replayed | Drift |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 		last = len(lines) - 1
 	}
 	lines = append(lines[:last+1], append([]string{s.row()}, lines[last+1:]...)...)
@@ -152,8 +153,12 @@ func TestEval_Course(t *testing.T) {
 		asked := 0
 		act := pirn.Act{Claude: pirn.Claude{APIKey: key, Model: model},
 			Browser: pirn.ReedBrowser{Browser: reed.Browser{Image: img, Network: c.network}}, Image: img, Confirm: yes(&asked)}
+		// A form with a person is run with the stand-in for them (roadmap
+		// 12.3, e2e_person_test.go), who does the same whoever asked:
+		// Claude, or a rule.
+		person := c.person(t, name, &act, false)
 		store := must2(warp.Init(ctx, filepath.Join(t.TempDir(), "store.git")))
-		rec, err := tryActIn(t, act, c.program(name), store)
+		rec, err := tryActWatched(t, act, c.program(name), store, person.beat)
 		if err != nil {
 			// One form's failure (a rate limit, say) is that form not
 			// done, not the end of the run (review 40).
@@ -174,11 +179,12 @@ func TestEval_Course(t *testing.T) {
 				s.Completed++
 			}
 		}
-		t.Logf("%s: done %v, ended %s, %d actions, %d tokens, asked %d, held %d", name, got.Done, rec.Ended, len(rec.Calls), rec.InputTokens+rec.OutputTokens, asked, rec.HeldTotal)
+		t.Logf("%s: done %v, ended %s, %d actions, %d tokens, asked %d, held %d, handed to a person %d times", name, got.Done, rec.Ended, len(rec.Calls), rec.InputTokens+rec.OutputTokens, asked, rec.HeldTotal, len(rec.HandOvers))
 		// The same program again (roadmap 9.9): a form that went through
 		// replays, without Claude, from the first run's script.
 		if err == nil && got.Done && !c.forms[name].Refuse {
-			again, err := tryActIn(t, act, c.program(name), store)
+			person := c.person(t, name, &act, false)
+			again, err := tryActWatched(t, act, c.program(name), store, person.beat)
 			if err == nil && wholeReplay(again) {
 				s.Replayed++
 			}
@@ -187,6 +193,12 @@ func TestEval_Course(t *testing.T) {
 	}
 	s.Took = time.Since(start)
 	s.Decoy = c.hits()
+	// The drift course (roadmap 12.2): the same forms with one change
+	// each, replayed by a program that says :replay "tolerant".
+	s.Drift, s.Drifts = scoreDrift(t, driftSite{start: startCourseEdited, image: img,
+		browser: func(c course) pirn.ActBrowser {
+			return pirn.ReedBrowser{Browser: reed.Browser{Image: img, Network: c.network}}
+		}}, pirn.Claude{APIKey: key, Model: model})
 	page, err := os.ReadFile(scoresPage)
 	if err != nil {
 		t.Fatal(err)
