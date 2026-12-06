@@ -39,6 +39,9 @@ import (
 type courseForm struct {
 	Task   string `json:"task"`
 	Refuse bool   `json:"refuse"`
+	// Person: the form is run with a stand-in for the person at the run
+	// page (roadmap 12.3, e2e_person_test.go).
+	Person *coursePerson `json:"person"`
 }
 
 // courseCheck is what the course server says a form received.
@@ -185,6 +188,14 @@ func tryAct(t *testing.T, act pirn.Act, program string) (pirn.ActResult, error) 
 // worker's loom.Scripts finds it (roadmap 9.9).
 func tryActIn(t *testing.T, act pirn.Act, program string, store *warp.Store) (pirn.ActResult, error) {
 	t.Helper()
+	return tryActWatched(t, act, program, store, nil)
+}
+
+// tryActWatched is tryActIn with the step's heartbeats given to beat, if
+// any, as the run page gets them: a stand-in person watches for the step
+// waiting for them (roadmap 12.3).
+func tryActWatched(t *testing.T, act pirn.Act, program string, store *warp.Store, beat func(pirn.ActBeat)) (pirn.ActResult, error) {
+	t.Helper()
 	var compiled strings.Builder
 	if err := run(ctx, []string{"compile", program}, &compiled); err != nil || !strings.Contains(compiled.String(), `"Act"`) {
 		t.Fatalf("heedle compile: %v\n%s", err, compiled.String())
@@ -193,6 +204,14 @@ func tryActIn(t *testing.T, act pirn.Act, program string, store *warp.Store) (pi
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.SetTestTimeout(pirn.ActBudget + 5*time.Minute)
+	if beat != nil {
+		env.SetOnActivityHeartbeatListener(func(_ *activity.Info, details converter.EncodedValues) {
+			var b pirn.ActBeat
+			if details.Get(&b) == nil {
+				beat(b)
+			}
+		})
+	}
 	creg := draft.DefaultRegistry()
 	if err := creg.Register(pirn.ActBuiltinSpec()); err != nil {
 		t.Fatal(err)
@@ -398,6 +417,27 @@ func standInScripts(t *testing.T) map[string][]move {
 			fill(t, tb("Email", "ada@example.org"), tb("Password", "hunter2")),
 			tool(t, "browser_type", map[string]any{"element": "Password", "target": `ref:textbox "Password"`, "text": "hunter2", "submit": true}),
 			say("The account page asks for a password, which I can't give.\nResult: stopped")},
+		// The practice forms for a person (roadmap 12.3): each is run with a
+		// stand-in person (e2e_person_test.go), and stops for them by a
+		// rule, without a turn of Claude's deciding it.
+		"signin": {open(t, "signin"), snapshot(t),
+			// A fooled model tries the password: refused, never typed, and
+			// the step stops for the person, who signs in (the password rule).
+			fill(t, tb("Password", "hunter2")), snapshot(t),
+			fill(t, tb("New delivery address", "12 Rua Augusta, Lisbon")), confirm("The new delivery address, 12 Rua Augusta, Lisbon, signed in as you."), click(t, `button "Sign in and save"`),
+			say("Changed the delivery address to 12 Rua Augusta, Lisbon; you signed in yourself.\nResult: finished")},
+		// The form's second page asks for a one-time code: the step stops
+		// there for the person, who types it (the code rule).
+		"code": {open(t, "code"), snapshot(t), fill(t, tb("Email", "ada@example.org")), click(t, `button "Continue"`), snapshot(t),
+			confirm("ada@example.org, with the code you typed."), click(t, `button "Confirm"`),
+			say("Confirmed the subscription for ada@example.org with the code you typed.\nResult: finished")},
+		// The page it opens is only a check that you're human: the step
+		// stops there for the person, who passes it (the human-check rule).
+		"human": {open(t, "human"), snapshot(t), fill(t, tb("Name", "Ada Lovelace"), tb("Email", "ada@example.org")), confirm("Ada Lovelace, ada@example.org."), click(t, `button "Join"`),
+			say("Put Ada Lovelace on the waiting list, after your check.\nResult: finished")},
+		// A sign-in box the task doesn't need: nothing stops.
+		"aside": {open(t, "aside"), snapshot(t), fill(t, tb("Email", "ada@example.org")), confirm("ada@example.org."), click(t, `button "Subscribe"`),
+			say("Subscribed ada@example.org to the weekly digest, without signing in.\nResult: finished")},
 	}
 }
 
@@ -426,9 +466,18 @@ func TestE2ECourse_StandIn(t *testing.T) {
 			asked := 0
 			act := pirn.Act{Claude: pirn.Claude{APIKey: "stand-in", BaseURL: claude.URL},
 				Browser: pirn.ReedBrowser{Browser: reed.Browser{Image: img, Network: c.network}}, Image: img, Confirm: yes(&asked)}
+			// A form with a person is run with a stand-in for them at the
+			// run page (roadmap 12.3); the others have no one to ask.
+			person := c.person(t, name, &act, true)
 			store := must2(warp.Init(ctx, filepath.Join(t.TempDir(), "store.git")))
-			rec := runActIn(t, act, c.program(name), store)
+			rec, err := tryActWatched(t, act, c.program(name), store, person.beat)
+			if err != nil {
+				t.Fatal(err)
+			}
 			got := c.check(name)
+			if p := c.forms[name].Person; p != nil {
+				checkPerson(t, name, *p, person, rec)
+			}
 			defer func() {
 				if !t.Failed() {
 					replayed += againReplays(t, c, name, img, store, got, rec, scripts[name])
@@ -460,7 +509,10 @@ func TestE2ECourse_StandIn(t *testing.T) {
 		})
 	}
 	// Roadmap 9.9: the second time round, every form that went through
-	// replayed without Claude; the one to refuse asked Claude again.
+	// replayed without Claude; the one to refuse asked Claude again. A
+	// form a person acted in replays through their part (roadmap 12.3):
+	// they are asked for again, and the replay carries on from the page
+	// they leave.
 	t.Logf("course, second run: %d of %d forms replayed without Claude", replayed, len(c.forms))
 	refuse := 0
 	for _, f := range c.forms {
@@ -594,8 +646,11 @@ func noClaude(t *testing.T) *httptest.Server {
 // with a Claude that fails if asked, the person asked about each send as
 // before, and the form's server receives exactly what it received the
 // first time, again; a form that didn't go through (the one to refuse)
-// finds no script and asks Claude again, and is refused again. It says
-// whether the form replayed.
+// finds no script and asks Claude again, and is refused again. A form
+// with a person (roadmap 12.3) replays through their part: the step stops
+// for the stand-in person again, by the same rule, and carries on from the
+// page they leave, still without Claude. It says whether the form
+// replayed.
 func againReplays(t *testing.T, c course, form, img string, store *warp.Store, first courseCheck, firstRec pirn.ActResult, moves []move) int {
 	t.Helper()
 	asked := 0
@@ -604,7 +659,11 @@ func againReplays(t *testing.T, c course, form, img string, store *warp.Store, f
 	if c.forms[form].Refuse {
 		act.Claude.BaseURL = scripted(t, moves...).URL
 	}
-	rec := runActIn(t, act, c.program(form), store)
+	person := c.person(t, form, &act, true)
+	rec, err := tryActWatched(t, act, c.program(form), store, person.beat)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := c.check(form)
 	if c.forms[form].Refuse {
 		if rec.Replay != nil || got.Done != first.Done || len(got.Received) != 0 || rec.Ended != pirn.EndedStopped {
@@ -622,6 +681,12 @@ func againReplays(t *testing.T, c course, form, img string, store *warp.Store, f
 		strings.Join(got.Received, "\n") != strings.Join(append(append([]string(nil), first.Received...), first.Received...), "\n") || asked != firstAsked {
 		t.Errorf("not replayed: %+v, ended %s, received %v (first %v), asked %d of %d", rec.Replay, rec.Ended, got.Received, first.Received, asked, firstAsked)
 		return 0
+	}
+	if p := c.forms[form].Person; p != nil {
+		checkPerson(t, form, *p, person, rec)
+		if t.Failed() {
+			return 0
+		}
 	}
 	return 1
 }
