@@ -50,6 +50,9 @@ type system struct {
 	notify func(ctx context.Context, title, body string) error
 	// notifyEvery is how often heedle looks for something to tell.
 	notifyEvery time.Duration
+	// check asks the watcher heedle up made what there is to tell
+	// (loom's Watcher.Check).
+	check func(ctx context.Context, w *loom.Watcher) ([]loom.Notice, error)
 	// signal sends a process a signal; signal 0 says whether it's alive.
 	signal func(pid int, sig os.Signal) error
 	// procArgs is a process's command line, its arguments joined by
@@ -102,6 +105,9 @@ func (s system) withDefaults(out io.Writer) system {
 	}
 	if s.notifyEvery == 0 {
 		s.notifyEvery = 15 * time.Second
+	}
+	if s.check == nil {
+		s.check = func(ctx context.Context, w *loom.Watcher) ([]loom.Notice, error) { return w.Check(ctx) }
 	}
 	if s.signal == nil {
 		s.signal = func(pid int, sig os.Signal) error {
@@ -164,7 +170,7 @@ func watch(ctx context.Context, sys system, hostPort, queue, base, store, prices
 		case <-t.C:
 		}
 		readStore(ctx, w, store)
-		notices, err := w.Check(ctx)
+		notices, err := sys.check(ctx, w)
 		// Say once that Temporal can't be asked, and once that it can again
 		// (review 33: it said nothing).
 		if err != nil && !down && ctx.Err() == nil {
