@@ -32,6 +32,8 @@ In order:
 
 `heedle up` records what it started in `~/.heedle/up.json` (roadmap 9.2). The file holds its own process ID and command line, Temporal's process ID, the command heedle ran it with (with this home's database) and the command line the system reported for it once it started, the ports, the UI's address, the images it gave the worker, the images its release pins, and the home's label. If the process answering on Temporal's port isn't the one heedle started (a `temporal` on the PATH that is a wrapper running the real CLI as its child, without `exec`), heedle asks `lsof` which process it is and records that one too (`listener`, roadmap 9.2.1). heedle removes the file once Temporal has stopped. heedle stops a process only if it is still exactly the one `up.json` records: the same process ID, running the same command line, and for Temporal, a dev server with this home's database. Temporal is matched on the command line the system reported, so a `temporal` on the PATH that is a wrapper running the real CLI is still recognised. Anything else on the port, or now under that process ID, is left alone.
 
+The home also holds `told.json`: which schedules `heedle up`'s notifications have told were heading over their budgets (the schedule, the month, the budget and when). loom's watcher writes it, replacing it whole, and reads it when it starts, so that notice isn't told again by the next `heedle up` ([loom → Know before you run](https://github.com/heedle-ai/loom/wiki/How-It-Works#know-before-you-run)). heedle only names the file. `heedle down` leaves it, as it leaves the store.
+
 ```sh
 ./heedle down
 ```
